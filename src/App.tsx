@@ -213,7 +213,9 @@ function PasswordRecovery({ onComplete }: { onComplete: () => void }) {
 export default function App() {
   const [loggedIn, setLoggedIn] = useState(false);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [recoveryMode, setRecoveryMode] = useState(false);
+  const [recoveryMode, setRecoveryMode] = useState(
+  () => sessionStorage.getItem("recoveryMode") === "true"
+);
   const [pageState, setPageState] = useState<PageState>({
     page: "dashboard"
   });
@@ -239,12 +241,14 @@ export default function App() {
     if (!mounted) return;
 
     if (event === "PASSWORD_RECOVERY") {
-      setRecoveryMode(true);
-    }
+  sessionStorage.setItem("recoveryMode", "true");
+  setRecoveryMode(true);
+}
 
-    if (event === "SIGNED_OUT") {
-      setRecoveryMode(false);
-    }
+if (event === "SIGNED_OUT") {
+  sessionStorage.removeItem("recoveryMode");
+  setRecoveryMode(false);
+}
 
     setLoggedIn(!!session);
     setCheckingSession(false);
@@ -286,7 +290,10 @@ export default function App() {
   if (recoveryMode) {
   return (
     <PasswordRecovery
-      onComplete={() => setRecoveryMode(false)}
+      onComplete={() => {
+        sessionStorage.removeItem("recoveryMode");
+        setRecoveryMode(false);
+      }}
     />
   );
 }

@@ -20,7 +20,55 @@ export interface AtencionListado {
 }
 export interface AtencionDetalle {
   id_atencion: string;
+  codigo_atencion: string;
+  fecha_atencion: string;
+  hora_atencion: string | null;
+  aseguradora: string | null;
+  ubicacion: string | null;
+  profesional: string | null;
+  plan_tratamiento: string | null;
   observaciones: string | null;
+
+  diagnostico_hospitalario: {
+    descripcion_original: string;
+    codigo: {
+      cod_4: string;
+      descripcion: string;
+      es_odontologico: boolean;
+    };
+  } | null;
+
+  diagnosticos_bucales: {
+    id_diagnostico_bucal: string;
+    descripcion: string;
+    codigos: {
+      cod_4: string;
+      descripcion: string;
+      es_odontologico: boolean;
+    }[];
+    codificado: boolean;
+  }[];
+
+  tratamientos: any[];
+
+  imagenes: {
+    id_imagen: string;
+    id_paciente: string;
+    id_atencion: string;
+    fecha_atencion: string;
+    id_diagnostico_bucal: string | null;
+    diagnostico: string | null;
+    nombre_archivo: string;
+    url: string;
+    activo: boolean;
+  }[];
+
+  paciente: {
+    id_paciente: string;
+    codigo: string;
+    nombre: string;
+    documento_identidad: string;
+  };
 }
 export interface RespuestaAtenciones {
   items: AtencionListado[];
@@ -49,11 +97,22 @@ export interface NuevaAtencion {
     codigos: string[];
   }[];
 }
+
+export interface ActualizarAtencion {
+  fecha_atencion?: string;
+  hora_atencion?: string | null;
+  id_aseguradora?: number | null;
+  ubicacion?: string | null;
+  id_profesional?: number | null;
+  profesional_texto?: string;
+  plan_tratamiento?: string | null;
+  observaciones?: string | null;
+  
+}
+
 export async function actualizarAtencion(
   idAtencion: string,
-  datos: {
-    plan_tratamiento?: string | null;
-  }
+  datos: ActualizarAtencion
 ) {
   return apiRequest(
     `/atenciones/${idAtencion}`,
@@ -105,4 +164,66 @@ export function obtenerAtencion(id: string) {
 export interface RespuestaCrearAtencion {
   id_atencion: string;
   codigo_atencion: string;
+}
+// Guardar diagnóstico hospitalario
+export function guardarDiagnosticoHospitalario(
+  idAtencion: string,
+  datos: {
+    descripcion_original: string;
+    cod_4: string;
+  }
+) {
+  return apiRequest<AtencionDetalle>(
+    `/atenciones/${idAtencion}/diagnostico-hospitalario`,
+    {
+      method: "PUT",
+      body: JSON.stringify(datos),
+    }
+  );
+}
+
+// Actualizar diagnóstico bucal
+export function actualizarDiagnosticoBucal(
+  idDiagnosticoBucal: string,
+  datos: {
+    descripcion?: string;
+    codigos?: string[];
+  }
+) {
+  return apiRequest<AtencionDetalle>(
+    `/diagnosticos-bucales/${idDiagnosticoBucal}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(datos),
+    }
+  );
+}
+
+// Agregar diagnóstico bucal
+export function agregarDiagnosticoBucal(
+  idAtencion: string,
+  datos: {
+    descripcion: string;
+    codigos: string[];
+  }
+) {
+  return apiRequest<AtencionDetalle>(
+    `/atenciones/${idAtencion}/diagnosticos-bucales`,
+    {
+      method: "POST",
+      body: JSON.stringify(datos),
+    }
+  );
+}
+
+// Inactivar diagnóstico bucal
+export function inactivarDiagnosticoBucal(
+  idDiagnosticoBucal: string
+) {
+  return apiRequest<void>(
+    `/diagnosticos-bucales/${idDiagnosticoBucal}`,
+    {
+      method: "DELETE",
+    }
+  );
 }

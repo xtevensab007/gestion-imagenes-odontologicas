@@ -17,10 +17,12 @@ interface Props {
   patientId: string;
   onNavigate: (page: string, extra?: any) => void;
 }
+import UbicacionPacienteFields from "../components/UbicacionPacienteFields";
+import type { Municipio } from "../services/ubicacionService";
 
 export default function PatientDetail({ patientId, onNavigate }: Props) {
   const [activeTab, setActiveTab] = useState("resumen");
-
+const [codigoDepartamentoEdit, setCodigoDepartamentoEdit] = useState("");
   const [patient, setPatient] = useState<PacienteBackend | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -36,7 +38,8 @@ const [patientImages, setPatientImages] = useState<ImagenClinica[]>([]);
     sexo: "",
     telefono: "",
     correo: "",
-    ciudad: ""
+    ciudad: "",
+    codigo_municipio: ""
   });
 
   useEffect(() => {
@@ -110,9 +113,10 @@ const allDentalDiags = [
       sexo: patient.sexo || "",
       telefono: patient.telefono || "",
       correo: patient.correo || "",
-      ciudad: patient.ciudad || ""
+      ciudad: patient.ciudad || "",
+      codigo_municipio: patient.codigo_municipio || "",
     });
-
+    setCodigoDepartamentoEdit(patient.codigo_departamento || "");
     setErrorEdicion("");
     setIsEditModalOpen(true);
   };
@@ -171,7 +175,10 @@ const validarEdicion = (): string => {
     setErrorEdicion(errorValidacion);
     return;
   }
-
+if (!editedPatient.codigo_municipio) {
+  setErrorEdicion("Seleccione el departamento y municipio del paciente.");
+  return;
+}
   try {
       setGuardando(true);
       setErrorEdicion("");
@@ -182,7 +189,9 @@ const validarEdicion = (): string => {
         sexo: (editedPatient.sexo || null) as NuevoPaciente["sexo"],
         telefono: editedPatient.telefono || null,
         correo: editedPatient.correo || null,
-        ciudad: editedPatient.ciudad || null
+        ciudad: editedPatient.ciudad || null,
+        codigo_municipio: editedPatient.codigo_municipio || null
+
       };
 
       const actualizado = await actualizarPaciente(
@@ -718,38 +727,29 @@ const validarEdicion = (): string => {
   <label className="block text-sm font-medium text-gray-700 mb-1">
     Ciudad
   </label>
-  <select
-    value={editedPatient.ciudad}
-    onChange={(e) =>
-      setEditedPatient({
-        ...editedPatient,
-        ciudad: e.target.value
-      })
-    }
+  <div className="md:col-span-2">
+  <UbicacionPacienteFields
     className="w-full rounded-lg border border-gray-300 px-3 py-2"
-  >
-    <option value="">Seleccione una ciudad</option>
-    <option value="Medellín">Medellín</option>
-    <option value="Bogotá">Bogotá</option>
-    <option value="Cali">Cali</option>
-    <option value="Barranquilla">Barranquilla</option>
-    <option value="Cartagena">Cartagena</option>
-    <option value="Bucaramanga">Bucaramanga</option>
-    <option value="Pereira">Pereira</option>
-    <option value="Manizales">Manizales</option>
-    <option value="Armenia">Armenia</option>
-    <option value="Ibagué">Ibagué</option>
-    <option value="Cúcuta">Cúcuta</option>
-    <option value="Santa Marta">Santa Marta</option>
-    <option value="Villavicencio">Villavicencio</option>
-    <option value="Pasto">Pasto</option>
-    <option value="Montería">Montería</option>
-    <option value="Sincelejo">Sincelejo</option>
-    <option value="Valledupar">Valledupar</option>
-    <option value="Popayán">Popayán</option>
-    <option value="Neiva">Neiva</option>
-    <option value="Tunja">Tunja</option>
-  </select>
+    codigoDepartamento={codigoDepartamentoEdit}
+    codigoMunicipio={editedPatient.codigo_municipio}
+    onDepartamentoChange={codigo => {
+      setCodigoDepartamentoEdit(codigo);
+
+      setEditedPatient(actual => ({
+        ...actual,
+        codigo_municipio: "",
+        ciudad: ""
+      }));
+    }}
+    onMunicipioChange={(municipio: Municipio | null) => {
+      setEditedPatient(actual => ({
+        ...actual,
+        codigo_municipio: municipio?.codigo || "",
+        ciudad: municipio?.nombre || ""
+      }));
+    }}
+  />
+</div>
 </div>
             </div>
 

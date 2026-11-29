@@ -14,6 +14,10 @@ export interface PacienteBackend {
   ciudad: string | null;
   total_atenciones: number;
   ultima_atencion: string | null;
+  codigo_municipio: string | null;
+  municipio: string | null;
+  codigo_departamento: string | null;
+  departamento: string | null;
 }
 
 export interface RespuestaPacientes {
@@ -61,6 +65,7 @@ export interface NuevoPaciente {
   telefono?: string | null;
   correo?: string | null;
   ciudad?: string | null;
+  codigo_municipio?: string | null;
 }
 
 export function crearPaciente(datos: NuevoPaciente) {

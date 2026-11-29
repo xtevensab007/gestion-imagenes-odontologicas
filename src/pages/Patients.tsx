@@ -1,5 +1,4 @@
-{/*import { useState } from "react";
-import { patients } from "../data/mockData";*/}
+
 
 import { useEffect, useState } from "react";
 import {
@@ -12,7 +11,8 @@ import {
 interface PatientsProps {
   onNavigate: (page: string, extra?: any) => void;
 }
-
+import UbicacionPacienteFields from "../components/UbicacionPacienteFields";
+import type { Municipio } from "../services/ubicacionService";
 export default function Patients({ onNavigate }: PatientsProps) {
   const [search, setSearch] = useState("");
   const [fechaDesde, setFechaDesde] = useState("");
@@ -33,6 +33,7 @@ export default function Patients({ onNavigate }: PatientsProps) {
     telefono: "",
     correo: "",
     ciudad: ""
+
   };
 
   const [nuevoPaciente, setNuevoPaciente] =
@@ -41,6 +42,7 @@ export default function Patients({ onNavigate }: PatientsProps) {
   const [guardando, setGuardando] = useState(false);
   const [errorFormulario, setErrorFormulario] = useState("");
   const [recargar, setRecargar] = useState(0);
+  const [codigoDepartamento, setCodigoDepartamento] = useState("");
 
   const actualizarCampo = (
     campo: keyof NuevoPaciente,
@@ -95,69 +97,69 @@ export default function Patients({ onNavigate }: PatientsProps) {
 
   const totalPages = Math.ceil(total / 20);
   const validarPaciente = (): string => {
-  const documento = nuevoPaciente.documento_identidad.trim();
-  const nombre = nuevoPaciente.nombre.trim();
-  const telefono = (nuevoPaciente.telefono || "").trim();
-  const correo = (nuevoPaciente.correo || "").trim();
-  const fechaNacimiento = nuevoPaciente.fecha_nacimiento || "";
+    const documento = nuevoPaciente.documento_identidad.trim();
+    const nombre = nuevoPaciente.nombre.trim();
+    const telefono = (nuevoPaciente.telefono || "").trim();
+    const correo = (nuevoPaciente.correo || "").trim();
+    const fechaNacimiento = nuevoPaciente.fecha_nacimiento || "";
 
-  if (!documento) {
-    return "El documento de identidad es obligatorio.";
-  }
-
-  if (!/^\d+$/.test(documento)) {
-    return "El documento solo puede contener números.";
-  }
-
-  if (!nombre) {
-    return "El nombre completo es obligatorio.";
-  }
-
-  if (!/^[\p{L}]+(?:[\s'-][\p{L}]+)*$/u.test(nombre)) {
-    return "El nombre solo puede contener letras, espacios y guiones.";
-  }
-
-  if (telefono) {
-    if (!/^[+\d\s()-]+$/.test(telefono)) {
-      return "El teléfono contiene caracteres no permitidos.";
+    if (!documento) {
+      return "El documento de identidad es obligatorio.";
     }
 
-    const digitosTelefono = telefono.replace(/\D/g, "");
-
-    if (digitosTelefono.length < 7 || digitosTelefono.length > 15) {
-      return "El teléfono debe tener entre 7 y 15 dígitos.";
-    }
-  }
-
-  if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-    return "Ingresa un correo electrónico válido.";
-  }
-
-  if (fechaNacimiento) {
-    const fecha = new Date(`${fechaNacimiento}T00:00:00`);
-    const hoy = new Date();
-    hoy.setHours(0, 0, 0, 0);
-
-    if (Number.isNaN(fecha.getTime())) {
-      return "La fecha de nacimiento no es válida.";
+    if (!/^\d+$/.test(documento)) {
+      return "El documento solo puede contener números.";
     }
 
-    if (fecha > hoy) {
-      return "La fecha de nacimiento no puede ser futura.";
+    if (!nombre) {
+      return "El nombre completo es obligatorio.";
     }
-  }
 
-  return "";
-};
+    if (!/^[\p{L}]+(?:[\s'-][\p{L}]+)*$/u.test(nombre)) {
+      return "El nombre solo puede contener letras, espacios y guiones.";
+    }
+
+    if (telefono) {
+      if (!/^[+\d\s()-]+$/.test(telefono)) {
+        return "El teléfono contiene caracteres no permitidos.";
+      }
+
+      const digitosTelefono = telefono.replace(/\D/g, "");
+
+      if (digitosTelefono.length < 7 || digitosTelefono.length > 15) {
+        return "El teléfono debe tener entre 7 y 15 dígitos.";
+      }
+    }
+
+    if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
+      return "Ingresa un correo electrónico válido.";
+    }
+
+    if (fechaNacimiento) {
+      const fecha = new Date(`${fechaNacimiento}T00:00:00`);
+      const hoy = new Date();
+      hoy.setHours(0, 0, 0, 0);
+
+      if (Number.isNaN(fecha.getTime())) {
+        return "La fecha de nacimiento no es válida.";
+      }
+
+      if (fecha > hoy) {
+        return "La fecha de nacimiento no puede ser futura.";
+      }
+    }
+
+    return "";
+  };
   const guardarPaciente = async () => {
-  const errorValidacion = validarPaciente();
+    const errorValidacion = validarPaciente();
 
-  if (errorValidacion) {
-    setErrorFormulario(errorValidacion);
-    return;
-  }
+    if (errorValidacion) {
+      setErrorFormulario(errorValidacion);
+      return;
+    }
 
-  try {
+    try {
       setGuardando(true);
       setErrorFormulario("");
 
@@ -168,9 +170,14 @@ export default function Patients({ onNavigate }: PatientsProps) {
         fecha_nacimiento: nuevoPaciente.fecha_nacimiento || null,
         telefono: nuevoPaciente.telefono || null,
         correo: nuevoPaciente.correo || null,
-        ciudad: nuevoPaciente.ciudad || null
-      });
+        ciudad: nuevoPaciente.ciudad || null,
+        codigo_municipio: nuevoPaciente.codigo_municipio || null,
 
+      });
+      if (!nuevoPaciente.codigo_municipio) {
+        setErrorFormulario("Seleccione el departamento y municipio del paciente.");
+        return;
+      }
       setNuevoPaciente(formularioInicial);
       setShowModal(false);
       setCurrentPage(1);
@@ -410,15 +417,7 @@ export default function Patients({ onNavigate }: PatientsProps) {
             </div>
             <div style={{ padding: "24px 28px", display: "flex", flexDirection: "column", gap: 16 }}>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-                <div>
-                  <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Documento *</label>
-                  <input
-                    className="input-field"
-                    placeholder="Número de documento"
-                    value={nuevoPaciente.documento_identidad}
-                    onChange={e => actualizarCampo("documento_identidad", e.target.value)}
-                  />
-                </div>
+
                 <div>
                   <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Tipo de documento</label>
                   <select
@@ -434,6 +433,15 @@ export default function Patients({ onNavigate }: PatientsProps) {
                     <option value="PE">Permiso especial</option>
                     <option value="PT">Permiso por protección temporal</option>
                   </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Documento *</label>
+                  <input
+                    className="input-field"
+                    placeholder="Número de documento"
+                    value={nuevoPaciente.documento_identidad}
+                    onChange={e => actualizarCampo("documento_identidad", e.target.value)}
+                  />
                 </div>
               </div>
               <div>
@@ -469,51 +477,45 @@ export default function Patients({ onNavigate }: PatientsProps) {
                 </div>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
-  <div>
-    <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-      Teléfono
-    </label>
-    <input
-      className="input-field"
-      placeholder="Ingrese número telefónico"
-      value={nuevoPaciente.telefono || ""}
-      onChange={e => actualizarCampo("telefono", e.target.value)}
-    />
-  </div>
+                <div>
+                  <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
+                    Teléfono
+                  </label>
+                  <input
+  className="input-field"
+  type="text"
+  inputMode="numeric"
+  maxLength={15}
+  placeholder="Ingrese número telefónico"
+  value={nuevoPaciente.telefono || ""}
+  onChange={e =>
+    actualizarCampo("telefono", e.target.value.replace(/\D/g, ""))
+  }
+/>
+                </div>
 
-  <div>
-    <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>
-      Ciudad
-    </label>
-    <select
-      className="select-field"
-      value={nuevoPaciente.ciudad || ""}
-      onChange={e => actualizarCampo("ciudad", e.target.value)}
-    >
-      <option value="">Seleccione una ciudad</option>
-      <option value="Medellín">Medellín</option>
-      <option value="Bogotá">Bogotá</option>
-      <option value="Cali">Cali</option>
-      <option value="Barranquilla">Barranquilla</option>
-      <option value="Cartagena">Cartagena</option>
-      <option value="Bucaramanga">Bucaramanga</option>
-      <option value="Pereira">Pereira</option>
-      <option value="Manizales">Manizales</option>
-      <option value="Armenia">Armenia</option>
-      <option value="Ibagué">Ibagué</option>
-      <option value="Cúcuta">Cúcuta</option>
-      <option value="Santa Marta">Santa Marta</option>
-      <option value="Villavicencio">Villavicencio</option>
-      <option value="Pasto">Pasto</option>
-      <option value="Montería">Montería</option>
-      <option value="Sincelejo">Sincelejo</option>
-      <option value="Valledupar">Valledupar</option>
-      <option value="Popayán">Popayán</option>
-      <option value="Neiva">Neiva</option>
-      <option value="Tunja">Tunja</option>
-    </select>
-  </div>
-</div>
+              
+              </div>
+              <UbicacionPacienteFields
+  codigoDepartamento={codigoDepartamento}
+  codigoMunicipio={nuevoPaciente.codigo_municipio || ""}
+  onDepartamentoChange={codigo => {
+    setCodigoDepartamento(codigo);
+
+    setNuevoPaciente(actual => ({
+      ...actual,
+      codigo_municipio: "",
+      ciudad: ""
+    }));
+  }}
+  onMunicipioChange={(municipio: Municipio | null) => {
+    setNuevoPaciente(actual => ({
+      ...actual,
+      codigo_municipio: municipio?.codigo || "",
+      ciudad: municipio?.nombre || ""
+    }));
+  }}
+/>
               <div>
                 <label style={{ display: "block", fontSize: 13, fontWeight: 500, color: "#374151", marginBottom: 6 }}>Correo electrónico</label>
                 <input
