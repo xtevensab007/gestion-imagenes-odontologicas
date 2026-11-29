@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { subirImagen } from "../services/imagenesService";
-import { attentions } from "../data/mockData";
+
 import {
   listarProfesionales,
   type ProfesionalBackend
@@ -33,7 +33,7 @@ import { obtenerTokenSesion } from "../services/supabase";
 export default function Attentions({ initialPatientId, onNavigate }: Props) {
   const [search, setSearch] = useState("");
   const [fechaDesde, setFechaDesde] = useState("");
-const [fechaHasta, setFechaHasta] = useState("");
+  const [fechaHasta, setFechaHasta] = useState("");
   const [showModal, setShowModal] = useState(false);
   const [patientFilter, setPatientFilter] = useState(initialPatientId || "all");
   const [patientSearch, setPatientSearch] = useState("");
@@ -296,14 +296,14 @@ const [fechaHasta, setFechaHasta] = useState("");
         setErrorCarga("");
 
         const respuesta = await listarAtenciones({
-        q: search.trim() || undefined,
-        id_paciente:
-          patientFilter !== "all" ? patientFilter : undefined,
-        fecha_desde: fechaDesde || undefined,
-        fecha_hasta: fechaHasta || undefined,
-        page: pagina,
-        page_size: 20
-      });
+          q: search.trim() || undefined,
+          id_paciente:
+            patientFilter !== "all" ? patientFilter : undefined,
+          fecha_desde: fechaDesde || undefined,
+          fecha_hasta: fechaHasta || undefined,
+          page: pagina,
+          page_size: 20
+        });
 
         setAtenciones(respuesta.items);
         setTotalAtenciones(respuesta.total);
@@ -391,41 +391,41 @@ const [fechaHasta, setFechaHasta] = useState("");
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por paciente, documento o código CIE-10..." />
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-  <label style={{ fontSize: 13, color: "#6b7280" }}>Desde:</label>
-  <input
-    type="date"
-    className="select-field"
-    value={fechaDesde}
-    onChange={e => {
-      setFechaDesde(e.target.value);
-      setPagina(1);
-    }}
-  />
+          <label style={{ fontSize: 13, color: "#6b7280" }}>Desde:</label>
+          <input
+            type="date"
+            className="select-field"
+            value={fechaDesde}
+            onChange={e => {
+              setFechaDesde(e.target.value);
+              setPagina(1);
+            }}
+          />
 
-  <label style={{ fontSize: 13, color: "#6b7280" }}>Hasta:</label>
-  <input
-    type="date"
-    className="select-field"
-    value={fechaHasta}
-    onChange={e => {
-      setFechaHasta(e.target.value);
-      setPagina(1);
-    }}
-  />
+          <label style={{ fontSize: 13, color: "#6b7280" }}>Hasta:</label>
+          <input
+            type="date"
+            className="select-field"
+            value={fechaHasta}
+            onChange={e => {
+              setFechaHasta(e.target.value);
+              setPagina(1);
+            }}
+          />
 
-  {(fechaDesde || fechaHasta) && (
-    <button
-      className="btn-secondary"
-      onClick={() => {
-        setFechaDesde("");
-        setFechaHasta("");
-        setPagina(1);
-      }}
-    >
-      Limpiar
-    </button>
-  )}
-</div>
+          {(fechaDesde || fechaHasta) && (
+            <button
+              className="btn-secondary"
+              onClick={() => {
+                setFechaDesde("");
+                setFechaHasta("");
+                setPagina(1);
+              }}
+            >
+              Limpiar
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="card">
@@ -471,70 +471,92 @@ const [fechaHasta, setFechaHasta] = useState("");
               )}
 
               {!cargando && !errorCarga && atenciones.map(a => (
-                  <tr key={a.id_atencion}>
-                    <td>
-                      <span style={{ fontFamily: "monospace", fontSize: 11, background: "#f3f4f6", padding: "2px 6px", borderRadius: 4, color: "#4b5563" }}>
-                        {a.codigo_atencion}
-                      </span>
-                    </td>
-                    <td style={{ fontSize: 13, color: "#6b7280", whiteSpace: "nowrap" }}>{a.fecha_atencion}</td>
-                    <td>
-                      <button onClick={() => onNavigate("patient-detail", { patientId: a.paciente.id_paciente })} style={{ background: "none", border: "none", padding: 0, color: "#1a3557", fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>
-                        {a.paciente.nombre}
-                      </button>
-                      <div style={{ fontSize: 11, color: "#9ca3af" }}>{a.paciente.documento_identidad}</div>
-                    </td>
-                    <td><span className="badge badge-blue">{a.aseguradora}</span></td>
-                    <td>
-                      <div style={{ padding: "2px 0" }}>
-                        <div style={{
-                          fontFamily: "monospace",
-                          fontSize: 12,
-                          fontWeight: 700,
-                          color: "#1d4ed8",
-                          background: "#dbeafe",
-                          padding: "2px 8px",
-                          borderRadius: 4,
-                          display: "inline-block"
-                        }}>
-                          {a.diagnostico_hospitalario}
-                        </div>
+                <tr key={a.id_atencion}>
+                  <td>
+                    <span style={{ fontFamily: "monospace", fontSize: 11, background: "#f3f4f6", padding: "2px 6px", borderRadius: 4, color: "#4b5563" }}>
+                      {a.codigo_atencion}
+                    </span>
+                  </td>
+                  <td style={{ fontSize: 13, color: "#6b7280", whiteSpace: "nowrap" }}>{a.fecha_atencion}</td>
+                  <td>
+                    <button onClick={() => onNavigate("patient-detail", { patientId: a.paciente.id_paciente })} style={{ background: "none", border: "none", padding: 0, color: "#1a3557", fontWeight: 600, fontSize: 13, cursor: "pointer", fontFamily: "inherit" }}>
+                      {a.paciente.nombre}
+                    </button>
+                    <div style={{ fontSize: 11, color: "#9ca3af" }}>{a.paciente.documento_identidad}</div>
+                  </td>
+                  <td><span className="badge badge-blue">{a.aseguradora}</span></td>
+                  <td>
+                    <div style={{ padding: "2px 0" }}>
+                      <div style={{
+                        fontFamily: "monospace",
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: "#1d4ed8",
+                        background: "#dbeafe",
+                        padding: "2px 8px",
+                        borderRadius: 4,
+                        display: "inline-block"
+                      }}>
+                        {a.diagnostico_hospitalario}
+                      </div>
 
-                        <div style={{ fontSize: 11, color: "#6b7280", marginTop: 4 }}>
-                          {a.diagnostico_hospitalario
-                            ? descripcionesCie[a.diagnostico_hospitalario] || "Consultando descripción..."
-                            : "Sin diagnóstico"}
-                        </div>
+                      <div style={{ fontSize: 11, color: "#6b7280", marginTop: 4 }}>
+                        {a.diagnostico_hospitalario
+                          ? descripcionesCie[a.diagnostico_hospitalario] || "Consultando descripción..."
+                          : "Sin diagnóstico"}
                       </div>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
-                        {a.diagnosticos_bucales.map(d => (
-                          <span key={d} className={`badge ${diagColors[d] || "badge-gray"}`} style={{ fontSize: 11 }}>{d}</span>
-                        ))}
-                      </div>
-                    </td>
-                    <td style={{ fontSize: 12, color: "#6b7280" }}>{a.profesional}</td>
-                    <td style={{ textAlign: "center", fontWeight: 600, color: "#374151" }}>{a.total_imagenes}</td>
-                    <td>
-                      <button className="btn-ghost" style={{ fontSize: 12, padding: "5px 10px" }} onClick={() => onNavigate("attention-detail", { attentionId: a.id_atencion })}>
-                        Ver detalle
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                    </div>
+                  </td>
+                  <td>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
+                      {a.diagnosticos_bucales.map(d => (
+                        <span key={d} className={`badge ${diagColors[d] || "badge-gray"}`} style={{ fontSize: 11 }}>{d}</span>
+                      ))}
+                    </div>
+                  </td>
+                  <td style={{ fontSize: 12, color: "#6b7280" }}>{a.profesional}</td>
+                  <td style={{ textAlign: "center", fontWeight: 600, color: "#374151" }}>{a.total_imagenes}</td>
+                  <td>
+                    <button className="btn-ghost" style={{ fontSize: 12, padding: "5px 10px" }} onClick={() => onNavigate("attention-detail", { attentionId: a.id_atencion })}>
+                      Ver detalle
+                    </button>
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
-        <div style={{ padding: "14px 20px", borderTop: "1px solid #f3f4f6", display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <p style={{ fontSize: 13, color: "#6b7280", margin: 0 }}>Mostrando {atenciones.length} de {totalAtenciones} atenciones</p>
-          <div className="pagination">
-            <button className="page-btn" disabled>‹</button>
-            <button className="page-btn active">1</button>
-            <button className="page-btn">2</button>
-            <button className="page-btn">›</button>
-          </div>
-        </div>
+        <div className="pagination">
+  <button
+    className="page-btn"
+    disabled={pagina === 1 || cargando}
+    onClick={() => setPagina(actual => actual - 1)}
+  >
+    ‹
+  </button>
+
+  {Array.from(
+    { length: Math.ceil(totalAtenciones / 20) },
+    (_, i) => i + 1
+  ).map(numero => (
+    <button
+      key={numero}
+      className={`page-btn ${pagina === numero ? "active" : ""}`}
+      onClick={() => setPagina(numero)}
+      disabled={cargando}
+    >
+      {numero}
+    </button>
+  ))}
+
+  <button
+    className="page-btn"
+    disabled={pagina >= Math.ceil(totalAtenciones / 20) || cargando}
+    onClick={() => setPagina(actual => actual + 1)}
+  >
+    ›
+  </button>
+</div>
       </div>
       {showModal && (
         <div className="modal-overlay" onClick={resetNewAttention}>
@@ -643,7 +665,10 @@ const [fechaHasta, setFechaHasta] = useState("");
                             if (!newAttention.cieCodes.includes(codigo)) {
                               setNewAttention({
                                 ...newAttention,
-                                cieCodes: [codigo]
+                                cieCodes: [
+                                  ...newAttention.cieCodes,
+                                  codigo
+                                ]
                               });
                             }
 
