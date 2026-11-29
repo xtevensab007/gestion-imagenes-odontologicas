@@ -261,9 +261,9 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
       <div style={{ display: "flex", gap: 12, marginBottom: 24, flexWrap: "wrap", alignItems: "center" }}>
         <div className="search-bar" style={{ flex: 1, minWidth: 240 }}>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por archivo, paciente o diagnóstico..." />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por paciente " />
         </div>
-        <select className="select-field" style={{ width: 200 }} value={patientFilter} onChange={e => setPatientFilter(e.target.value)}>
+       {/*} <select className="select-field" style={{ width: 200 }} value={patientFilter} onChange={e => setPatientFilter(e.target.value)}>
           <option value="all">Todos los pacientes</option>
           {pacientes.map(p => (
             <option key={p.id_paciente} value={p.id_paciente}>
@@ -280,7 +280,7 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
             setDiagFilter(e.target.value || "all");
             setPagina(1);
           }}
-        />
+        />*/}
         <input type="month" className="input-field" style={{ width: 160 }} value={dateFilter} onChange={e => setDateFilter(e.target.value)} />
       </div>
 

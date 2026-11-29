@@ -56,6 +56,8 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
   const [imagenesSeleccionadas, setImagenesSeleccionadas] = useState<File[]>([]);
   const inputImagenRef = useRef<HTMLInputElement>(null);
   const [atencionPendienteId, setAtencionPendienteId] = useState("");
+  const [cod4Filter, setCod4Filter] = useState("");
+  const [codigosBucales, setCodigosBucales] = useState<Record<string, string[]>>({});
   const [newAttention, setNewAttention] = useState({
     date: "",
     insurer: "",
@@ -184,6 +186,46 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
   };
 
   useEffect(() => {
+    const cargarCodigosBucales = async () => {
+      const diagnosticos = [
+        ...new Set(
+          atenciones.flatMap(a => a.diagnosticos_bucales || [])
+        )
+      ];
+
+      try {
+        const resultados = await Promise.all(
+          diagnosticos.map(async diagnostico => {
+            const respuesta = await listarCie10(diagnostico, true);
+
+            return {
+              diagnostico,
+              codigos: respuesta.items
+                .filter(item =>
+                  item.descripcion_4.toUpperCase() === diagnostico.toUpperCase()
+                )
+                .map(item => item.cod_4)
+            };
+          })
+        );
+
+        setCodigosBucales(
+          Object.fromEntries(
+            resultados.map(item => [item.diagnostico, item.codigos])
+          )
+        );
+      } catch (error) {
+        console.error("Error al consultar códigos bucales:", error);
+      }
+    };
+
+    if (atenciones.length > 0) {
+      cargarCodigosBucales();
+    }
+  }, [atenciones]);
+
+
+  useEffect(() => {
     let activo = true;
 
     const cargarDiagnosticosBucales = async () => {
@@ -297,6 +339,7 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
 
         const respuesta = await listarAtenciones({
           q: search.trim() || undefined,
+          cod_4: cod4Filter || undefined,
           id_paciente:
             patientFilter !== "all" ? patientFilter : undefined,
           fecha_desde: fechaDesde || undefined,
@@ -320,7 +363,7 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
     };
 
     cargarAtenciones();
-  }, [search, patientFilter, fechaDesde, fechaHasta, pagina, recargar]);
+  }, [search, cod4Filter, patientFilter, fechaDesde, fechaHasta, pagina, recargar]);
   useEffect(() => {
     const cargarDescripciones = async () => {
       const codigos = [
@@ -386,9 +429,30 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
       </div>
 
       <div style={{ display: "flex", gap: 12, marginBottom: 20, flexWrap: "wrap", alignItems: "center" }}>
-        <div className="search-bar" style={{ flex: 1, minWidth: 280 }}>
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2"><circle cx="11" cy="11" r="8" /><line x1="21" y1="21" x2="16.65" y2="16.65" /></svg>
-          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Buscar por paciente, documento o código CIE-10..." />
+        <div className="search-bar" style={{ flex: 1, minWidth: 250 }}>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2">
+            <circle cx="11" cy="11" r="8" />
+            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+          </svg>
+          <input
+            value={search}
+            onChange={e => {
+              setSearch(e.target.value);
+              setPagina(1);
+            }}
+            placeholder="Buscar paciente o documento..."
+          />
+        </div>
+
+        <div className="search-bar" style={{ flex: 1, minWidth: 200 }}>
+          <input
+            value={cod4Filter}
+            onChange={e => {
+              setCod4Filter(e.target.value.toUpperCase());
+              setPagina(1);
+            }}
+            placeholder="Buscar código CIE-10..."
+          />
         </div>
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
           <label style={{ fontSize: 13, color: "#6b7280" }}>Desde:</label>
@@ -508,12 +572,40 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
                     </div>
                   </td>
                   <td>
-                    <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
-                      {a.diagnosticos_bucales.map(d => (
-                        <span key={d} className={`badge ${diagColors[d] || "badge-gray"}`} style={{ fontSize: 11 }}>{d}</span>
-                      ))}
-                    </div>
-                  </td>
+  <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
+    {a.diagnosticos_bucales.map(d => (
+      <div
+        key={d}
+        style={{
+          display: "flex",
+          flexDirection: "column",
+          alignItems: "flex-start",
+          gap: 3,
+          marginBottom: 6
+        }}
+      >
+        {/* Código arriba */}
+        <div style={{
+          fontSize: 11,
+          color: "#6b7280",
+          fontFamily: "monospace"
+        }}>
+          {codigosBucales[d]?.length
+            ? codigosBucales[d].join(", ")
+            : "Consultando código..."}
+        </div>
+
+        {/* Nombre abajo */}
+        <span
+          className={`badge ${diagColors[d] || "badge-gray"}`}
+          style={{ fontSize: 11 }}
+        >
+          {d}
+        </span>
+      </div>
+    ))}
+  </div>
+</td>
                   <td style={{ fontSize: 12, color: "#6b7280" }}>{a.profesional}</td>
                   <td style={{ textAlign: "center", fontWeight: 600, color: "#374151" }}>{a.total_imagenes}</td>
                   <td>
@@ -526,37 +618,37 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
             </tbody>
           </table>
         </div>
-        <div className="pagination">
-  <button
-    className="page-btn"
-    disabled={pagina === 1 || cargando}
-    onClick={() => setPagina(actual => actual - 1)}
-  >
-    ‹
-  </button>
+        <div className="pagination" style={{ justifyContent: "flex-end" }}>
+          <button
+            className="page-btn"
+            disabled={pagina === 1 || cargando}
+            onClick={() => setPagina(actual => actual - 1)}
+          >
+            ‹
+          </button>
 
-  {Array.from(
-    { length: Math.ceil(totalAtenciones / 20) },
-    (_, i) => i + 1
-  ).map(numero => (
-    <button
-      key={numero}
-      className={`page-btn ${pagina === numero ? "active" : ""}`}
-      onClick={() => setPagina(numero)}
-      disabled={cargando}
-    >
-      {numero}
-    </button>
-  ))}
+          {Array.from(
+            { length: Math.ceil(totalAtenciones / 20) },
+            (_, i) => i + 1
+          ).map(numero => (
+            <button
+              key={numero}
+              className={`page-btn ${pagina === numero ? "active" : ""}`}
+              onClick={() => setPagina(numero)}
+              disabled={cargando}
+            >
+              {numero}
+            </button>
+          ))}
 
-  <button
-    className="page-btn"
-    disabled={pagina >= Math.ceil(totalAtenciones / 20) || cargando}
-    onClick={() => setPagina(actual => actual + 1)}
-  >
-    ›
-  </button>
-</div>
+          <button
+            className="page-btn"
+            disabled={pagina >= Math.ceil(totalAtenciones / 20) || cargando}
+            onClick={() => setPagina(actual => actual + 1)}
+          >
+            ›
+          </button>
+        </div>
       </div>
       {showModal && (
         <div className="modal-overlay" onClick={resetNewAttention}>
