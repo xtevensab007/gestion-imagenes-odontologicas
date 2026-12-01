@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import {
   obtenerAtencion,
   actualizarAtencion,
-  guardarDiagnosticoHospitalario,
-
+  agregarDiagnosticoHospitalario,
+  inactivarDiagnosticoHospitalario,
   agregarDiagnosticoBucal,
   inactivarDiagnosticoBucal,
 } from "../services/atencionesService";
@@ -29,21 +29,19 @@ interface Props {
 
 export default function AttentionDetail({ attentionId, onNavigate }: Props) {
   const [attention, setAttention] = useState<any>(null);
-  const [editandoPlan, setEditandoPlan] = useState(false);
-  const [planTratamiento, setPlanTratamiento] = useState("");
-  const [guardandoPlan, setGuardandoPlan] = useState(false);
   const [editando, setEditando] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
   const [aseguradoras, setAseguradoras] = useState<AseguradoraBackend[]>([]);
   const [profesionales, setProfesionales] = useState<ProfesionalBackend[]>([]);
-  // Edición del diagnóstico hospitalario
-  const [editandoHospitalario, setEditandoHospitalario] = useState(false);
-  const [busquedaHospitalaria, setBusquedaHospitalaria] = useState("");
-  const [opcionesHospitalarias, setOpcionesHospitalarias] = useState<Cie10Backend[]>([]);
-  const [codigoHospitalario, setCodigoHospitalario] = useState("");
-  const [descripcionHospitalaria, setDescripcionHospitalaria] = useState("");
-  const [guardandoHospitalario, setGuardandoHospitalario] = useState(false);
+  // Edición de diagnósticos hospitalarios
+const [busquedaHospitalaria, setBusquedaHospitalaria] = useState("");
+const [opcionesHospitalarias, setOpcionesHospitalarias] = useState<Cie10Backend[]>([]);
+const [codigosHospitalarios, setCodigosHospitalarios] = useState<string[]>([]);
+const [descripcionesHospitalarias, setDescripcionesHospitalarias] = useState<Record<string, string>>({});
+const [agregandoDiagnosticosHospitalarios, setAgregandoDiagnosticosHospitalarios] = useState(false);
+const [guardandoHospitalario, setGuardandoHospitalario] = useState(false);
+const [errorHospitalario, setErrorHospitalario] = useState(false);
 
 
   // Edición de diagnósticos bucales
@@ -186,7 +184,7 @@ export default function AttentionDetail({ attentionId, onNavigate }: Props) {
 
       setAttention(respuesta);
       setEditando(false);
-      setEditandoPlan(false);
+      
 
       
     } catch (error) {
@@ -211,77 +209,103 @@ export default function AttentionDetail({ attentionId, onNavigate }: Props) {
 
     cargarAtencion();
   }, [attentionId]);
-  const handleGuardarPlan = async () => {
-    try {
-      setGuardandoPlan(true);
 
-      const respuesta = await actualizarAtencion(attentionId, {
-        plan_tratamiento: planTratamiento.trim(),
-      });
-
-      if (respuesta) {
-        setAttention(respuesta);
-      }
-
-      setEditandoPlan(false);
-    } catch (error) {
-      console.error("Error al actualizar el plan de tratamiento:", error);
-      
-    } finally {
-      setGuardandoPlan(false);
-    }
-  };
 
   if (!attention) {
     return <div style={{ padding: 32 }}>Cargando atención...</div>;
   }
 
 
-  // Iniciar edición del diagnóstico hospitalario
-  const iniciarEdicionHospitalaria = () => {
-    const diagnostico = attention.diagnostico_hospitalario;
+// Iniciar agregado de diagnósticos hospitalarios
+const iniciarNuevoDiagnosticoHospitalario = () => {
+  setAgregandoDiagnosticosHospitalarios(true);
+  setCodigosHospitalarios([]);
+  setBusquedaHospitalaria("");
+  setDescripcionesHospitalarias({});
+  setErrorHospitalario(false);
+};
 
-    setCodigoHospitalario(diagnostico?.codigo?.cod_4 || "");
-    setDescripcionHospitalaria(
-      diagnostico?.descripcion_original ||
-      diagnostico?.codigo?.descripcion ||
-      ""
-    );
+// Cancelar agregado
+const cancelarEdicionHospitalaria = () => {
+  setAgregandoDiagnosticosHospitalarios(false);
+  setCodigosHospitalarios([]);
+  setBusquedaHospitalaria("");
+  setDescripcionesHospitalarias({});
+  setErrorHospitalario(false);
+};
 
-    setBusquedaHospitalaria("");
-    setEditandoHospitalario(true);
-  };
+// Seleccionar diagnóstico
+const seleccionarCodigoHospitalario = (codigo: string) => {
+  const opcion = opcionesHospitalarias.find(
+    item => item.cod_4 === codigo
+  );
 
-  // Guardar diagnóstico hospitalario
-  const handleGuardarHospitalario = async () => {
-    if (!codigoHospitalario) {
-      
-      return;
-    }
+  setCodigosHospitalarios(prev =>
+    prev.includes(codigo) ? prev : [...prev, codigo]
+  );
 
-    try {
-      setGuardandoHospitalario(true);
+  if (opcion) {
+    setDescripcionesHospitalarias(prev => ({
+      ...prev,
+      [codigo]: opcion.descripcion_4,
+    }));
+  }
 
-      const respuesta = await guardarDiagnosticoHospitalario(
-        attentionId,
-        {
-          descripcion_original: descripcionHospitalaria,
-          cod_4: codigoHospitalario,
-        }
+  setBusquedaHospitalaria("");
+};
+
+// Guardar diagnósticos hospitalarios
+const handleGuardarHospitalario = async () => {
+  if (codigosHospitalarios.length === 0) {
+    setErrorHospitalario(true);
+    return;
+  }
+
+  setErrorHospitalario(false);
+
+  try {
+    setGuardandoHospitalario(true);
+
+    for (const codigo of codigosHospitalarios) {
+      const respuesta = await listarCie10(codigo, false);
+
+      const opcion = respuesta.items.find(
+        item => item.cod_4 === codigo
       );
 
-      setAttention(respuesta);
-      setEditandoHospitalario(false);
-      setBusquedaHospitalaria("");
+      if (!opcion) {
+        throw new Error(`No se encontró el diagnóstico ${codigo}.`);
+      }
 
-      
-    } catch (error) {
-      console.error("Error al guardar diagnóstico hospitalario:", error);
-      
-    } finally {
-      setGuardandoHospitalario(false);
+      await agregarDiagnosticoHospitalario(attentionId, {
+        descripcion: opcion.descripcion_4,
+        codigos: [codigo],
+      });
     }
-  };
+
+    const actualizada = await obtenerAtencion(attentionId);
+    setAttention(actualizada);
+    cancelarEdicionHospitalaria();
+
+  } catch (error) {
+    console.error("Error al guardar diagnósticos hospitalarios:", error);
+  } finally {
+    setGuardandoHospitalario(false);
+  }
+};
+
+// Retirar diagnóstico hospitalario
+const handleInactivarHospitalario = async (id: string) => {
+  try {
+    await inactivarDiagnosticoHospitalario(id);
+
+    const actualizada = await obtenerAtencion(attentionId);
+    setAttention(actualizada);
+
+  } catch (error) {
+    console.error("Error al retirar diagnóstico hospitalario:", error);
+  }
+};
 
   // Iniciar edición de un diagnóstico bucal
 
@@ -430,157 +454,211 @@ const handleInactivarBucal = async (id: string) => {
       </div>
 
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 20, marginBottom: 20 }}>
-        {/* Diagnóstico hospitalario */}
-        <div className="card" style={{ padding: "20px 24px" }}>
-          <div style={{
+        
+        {/* Diagnósticos hospitalarios */}
+<div className="card" style={{ padding: "20px 24px" }}>
+  <div style={{
+    display: "flex",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 14
+  }}>
+    <h3 className="section-title" style={{ margin: 0 }}>
+      Diagnósticos hospitalarios
+    </h3>
+
+    <button
+      onClick={iniciarNuevoDiagnosticoHospitalario}
+      disabled={agregandoDiagnosticosHospitalarios}
+      style={{
+        border: "none",
+        background: "transparent",
+        color: "#2563eb",
+        cursor: "pointer",
+        fontSize: 12,
+        fontWeight: 600
+      }}
+    >
+      + Agregar
+    </button>
+  </div>
+
+  {agregandoDiagnosticosHospitalarios && (
+    <div style={{
+      padding: 12,
+      border: "1px solid #bfdbfe",
+      borderRadius: 8
+    }}>
+      <label>Buscar diagnóstico hospitalario</label>
+
+      <input
+        value={busquedaHospitalaria}
+        onChange={e => {
+          setBusquedaHospitalaria(e.target.value);
+          setErrorHospitalario(false);
+        }}
+        placeholder="Buscar código o diagnóstico..."
+        style={{
+          width: "100%",
+          padding: 10,
+          border: errorHospitalario ? "1px solid #dc2626" : "1px solid #ddd",
+          borderRadius: 8,
+          boxSizing: "border-box"
+        }}
+      />
+
+      {errorHospitalario && (
+        <p style={{ color: "#dc2626", fontSize: 12, margin: "5px 0 0" }}>
+          Debe agregar al menos un diagnóstico hospitalario.
+        </p>
+      )}
+
+      {busquedaHospitalaria && (
+        <div style={{
+          maxHeight: 130,
+          overflowY: "auto",
+          border: "1px solid #ddd",
+          borderRadius: 6,
+          marginTop: 5
+        }}>
+          {opcionesHospitalarias.map(option => (
+            <div
+              key={option.cod_4}
+              onClick={() => seleccionarCodigoHospitalario(option.cod_4)}
+              style={{
+                padding: 10,
+                cursor: "pointer",
+                fontSize: 12
+              }}
+            >
+              <strong>{option.cod_4}</strong> - {option.descripcion_4}
+            </div>
+          ))}
+
+          {opcionesHospitalarias.length === 0 && (
+            <p style={{ padding: 10, fontSize: 12 }}>
+              No se encontraron resultados.
+            </p>
+          )}
+        </div>
+      )}
+
+      {codigosHospitalarios.map(codigo => (
+        <div
+          key={codigo}
+          style={{
             display: "flex",
             justifyContent: "space-between",
             alignItems: "center",
-            marginBottom: 14
-          }}>
-            <h3 className="section-title" style={{ margin: 0 }}>
-              Diagnóstico hospitalario
-            </h3>
+            padding: 6,
+            fontSize: 12
+          }}
+        >
+          <span>
+            <strong>{codigo}</strong> - {descripcionesHospitalarias[codigo] || ""}
+          </span>
 
-            {!editandoHospitalario && (
-              <button
-                onClick={iniciarEdicionHospitalaria}
-                style={{
-                  border: "none",
-                  background: "transparent",
-                  color: "#2563eb",
-                  cursor: "pointer",
-                  fontSize: 12,
-                  fontWeight: 600
-                }}
-              >
-                Editar
-              </button>
+          <button
+            type="button"
+            onClick={() => setCodigosHospitalarios(prev =>
+              prev.filter(c => c !== codigo)
             )}
-          </div>
-
-          {editandoHospitalario ? (
-            <div>
-              <label style={{ fontSize: 13, fontWeight: 600 }}>
-                Buscar código CIE-10
-              </label>
-
-              <input
-                value={busquedaHospitalaria}
-                onChange={e => setBusquedaHospitalaria(e.target.value)}
-                placeholder="Buscar código o diagnóstico..."
-                style={{
-                  width: "100%",
-                  padding: 10,
-                  border: "1px solid #ddd",
-                  borderRadius: 8,
-                  marginTop: 6,
-                  boxSizing: "border-box"
-                }}
-              />
-
-              {busquedaHospitalaria && (
-                <div style={{
-                  maxHeight: 160,
-                  overflowY: "auto",
-                  border: "1px solid #ddd",
-                  borderRadius: 6,
-                  marginTop: 4
-                }}>
-                  {opcionesHospitalarias.map(option => (
-                    <div
-                      key={option.cod_4}
-                      onClick={() => {
-                        setCodigoHospitalario(option.cod_4);
-                        setDescripcionHospitalaria(option.descripcion_4);
-                        setBusquedaHospitalaria("");
-                      }}
-                      style={{
-                        padding: 10,
-                        cursor: "pointer",
-                        fontSize: 13
-                      }}
-                    >
-                      <strong>{option.cod_4}</strong> - {option.descripcion_4}
-                    </div>
-                  ))}
-
-                  {opcionesHospitalarias.length === 0 && (
-                    <p style={{ padding: 10, fontSize: 12 }}>
-                      No se encontraron resultados.
-                    </p>
-                  )}
-                </div>
-              )}
-
-              {codigoHospitalario && (
-                <div style={{
-                  marginTop: 12,
-                  padding: 12,
-                  background: "#eff6ff",
-                  borderRadius: 8,
-                  border: "1px solid #bfdbfe"
-                }}>
-                  <strong>{codigoHospitalario}</strong>
-                  <p style={{ margin: "5px 0 0", fontSize: 13 }}>
-                    {descripcionHospitalaria}
-                  </p>
-                </div>
-              )}
-
-              <div style={{
-                display: "flex",
-                justifyContent: "flex-end",
-                gap: 8,
-                marginTop: 14
-              }}>
-                <button
-                  className="btn-secondary"
-                  onClick={() => {
-                    setEditandoHospitalario(false);
-                    setBusquedaHospitalaria("");
-                  }}
-                  disabled={guardandoHospitalario}
-                >
-                  Cancelar
-                </button>
-
-                <button
-                  className="btn-primary"
-                  onClick={handleGuardarHospitalario}
-                  disabled={guardandoHospitalario}
-                >
-                  {guardandoHospitalario ? "Guardando..." : "Guardar"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div style={{
-              padding: "16px 18px",
-              borderRadius: 10,
-              background: "#eff6ff",
-              border: "1px solid #bfdbfe"
-            }}>
-              <strong>
-                {attention.diagnostico_hospitalario?.codigo?.cod_4 || "Sin código"}
-              </strong>
-
-              <p style={{ margin: "6px 0", fontSize: 14 }}>
-                {attention.diagnostico_hospitalario?.codigo?.descripcion ||
-                  attention.diagnostico_hospitalario?.descripcion_original ||
-                  "Sin descripción"}
-              </p>
-
-              <p style={{
-                margin: 0,
-                fontSize: 12,
-                color: "#6b7280"
-              }}>
-                Clasificación CIE-10
-              </p>
-            </div>
-          )}
+            style={{
+              border: "none",
+              background: "none",
+              color: "#dc2626",
+              cursor: "pointer"
+            }}
+          >
+            ×
+          </button>
         </div>
+      ))}
+
+      <div style={{
+        display: "flex",
+        gap: 8,
+        justifyContent: "flex-end",
+        marginTop: 12
+      }}>
+        <button
+          className="btn-secondary"
+          onClick={cancelarEdicionHospitalaria}
+          disabled={guardandoHospitalario}
+        >
+          Cancelar
+        </button>
+
+        <button
+          className="btn-primary"
+          onClick={handleGuardarHospitalario}
+          disabled={guardandoHospitalario}
+        >
+          {guardandoHospitalario ? "Guardando..." : "Agregar diagnóstico"}
+        </button>
+      </div>
+    </div>
+  )}
+
+  {(attention.diagnosticos_hospitalarios || []).map((d: any) => (
+    <div
+      key={d.id_diagnostico_hospitalario}
+      style={{
+        padding: 12,
+        marginBottom: 10,
+        borderRadius: 8,
+        border: "1px solid #e5e7eb"
+      }}
+    >
+      {d.codigos?.map((codigo: any) => (
+        <div
+          key={codigo.cod_4}
+          style={{
+            fontSize: 12,
+            color: "#6b7280",
+            marginTop: 5
+          }}
+        >
+          <strong>{codigo.cod_4}</strong>
+        </div>
+      ))}
+
+      <div style={{
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 8
+      }}>
+        <strong style={{ fontSize: 13 }}>
+          {d.descripcion || "Sin descripción"}
+        </strong>
+
+        <button
+          onClick={() => handleInactivarHospitalario(
+            d.id_diagnostico_hospitalario
+          )}
+          disabled={agregandoDiagnosticosHospitalarios}
+          style={{
+            border: "none",
+            background: "none",
+            color: "#dc2626",
+            cursor: "pointer",
+            flexShrink: 0
+          }}
+        >
+          Retirar
+        </button>
+      </div>
+    </div>
+  ))}
+
+  {(attention.diagnosticos_hospitalarios || []).length === 0 &&
+    !agregandoDiagnosticosHospitalarios && (
+      <p style={{ fontSize: 13, color: "#6b7280" }}>
+        No hay diagnósticos hospitalarios registrados.
+      </p>
+    )}
+</div>
 
 
 
@@ -777,129 +855,29 @@ const handleInactivarBucal = async (id: string) => {
   }}
 >
           {/* Plan de tratamiento */}
-          <div style={{ minWidth: 0 }}>
-            <div style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              marginBottom: 8
-            }}>
-              <p style={{
-                margin: 0,
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#9ca3af",
-                textTransform: "uppercase"
-              }}>
-                Plan de tratamiento
-              </p>
+<div style={{ minWidth: 0 }}>
+  <p style={{
+    margin: "0 0 8px",
+    fontSize: 11,
+    fontWeight: 600,
+    color: "#9ca3af",
+    textTransform: "uppercase"
+  }}>
+    Plan de tratamiento
+  </p>
 
-              {!editandoPlan && (
-                <button
-                  onClick={() => {
-                    setPlanTratamiento(attention.plan_tratamiento || "");
-                    setEditandoPlan(true);
-                  }}
-                  style={{
-                    border: "none",
-                    background: "transparent",
-                    color: "#2563eb",
-                    cursor: "pointer",
-                    fontSize: 12,
-                    fontWeight: 600,
-                    flexShrink: 0
-                  }}
-                >
-                  Editar
-                </button>
-              )}
-            </div>
-
-            {editandoPlan ? (
-              <>
-                <textarea
-                  value={planTratamiento}
-                  onChange={e => setPlanTratamiento(e.target.value)}
-                  rows={3}
-                  style={{
-                    width: "100%",
-                    maxWidth: "100%",
-                    padding: 8,
-                    border: "1px solid #d1d5db",
-                    borderRadius: 6,
-                    resize: "vertical",
-                    fontSize: 13,
-                    boxSizing: "border-box"
-                  }}
-                />
-
-                <div style={{
-                  display: "flex",
-                  justifyContent: "flex-end",
-                  gap: 8,
-                  marginTop: 8
-                }}>
-                  <button
-                    onClick={() => setEditandoPlan(false)}
-                    disabled={guardandoPlan}
-                    className="btn-secondary"
-                  >
-                    Cancelar
-                  </button>
-
-                  <button
-                    onClick={handleGuardarPlan}
-                    disabled={guardandoPlan}
-                    className="btn-primary"
-                  >
-                    {guardandoPlan ? "Guardando..." : "Guardar"}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <p style={{
-                margin: 0,
-                fontSize: 13,
-                color: "#374151",
-                fontWeight: 500,
-                overflowWrap: "anywhere",
-                whiteSpace: "pre-wrap"
-              }}>
-                {attention.plan_tratamiento || "Sin plan de tratamiento"}
-              </p>
-            )}
-          </div>
-
-          {/* Separador */}
-          <div style={{
-            borderTop: "1px solid #e5e7eb",
-            margin: "18px 0"
-          }} />
-
-          {/* Observaciones clínicas */}
-          <div style={{ minWidth: 0 }}>
-            <h3 className="section-title" style={{ marginTop: 0 }}>
-              Observaciones clínicas
-            </h3>
-
-            <p style={{
-              margin: 0,
-              fontSize: 14,
-              color: "#374151",
-              lineHeight: 1.7,
-              padding: "14px 16px",
-              background: "#f9fafb",
-              borderRadius: 8,
-              border: "1px solid #e5e7eb",
-              overflowWrap: "anywhere",
-              whiteSpace: "pre-wrap",
-              boxSizing: "border-box",
-              maxWidth: "100%"
-            }}>
-              {attention.observaciones || "Sin observaciones"}
-            </p>
-          </div>
-        </div>
+  <p style={{
+    margin: 0,
+    fontSize: 13,
+    color: "#374151",
+    fontWeight: 500,
+    overflowWrap: "anywhere",
+    whiteSpace: "pre-wrap"
+  }}>
+    {attention.plan_tratamiento || "Sin plan de tratamiento"}
+  </p>
+</div>
+</div>
 
 
 

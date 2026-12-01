@@ -11,3 +11,4 @@ export async function obtenerTokenSesion() {
 
   return data.session?.access_token;
 }
+(window as any).obtenerTokenPrueba = obtenerTokenSesion;

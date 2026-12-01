@@ -40,7 +40,6 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
   const [cieSearch, setCieSearch] = useState("");
   const [dentalSearch, setDentalSearch] = useState("");
   const [atenciones, setAtenciones] = useState<AtencionListado[]>([]);
-  const [descripcionesCie, setDescripcionesCie] = useState<Record<string, string>>({});
   const [cargando, setCargando] = useState(true);
   const [errorCarga, setErrorCarga] = useState("");
   const [totalAtenciones, setTotalAtenciones] = useState(0);
@@ -58,6 +57,10 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
   const [atencionPendienteId, setAtencionPendienteId] = useState("");
   const [cod4Filter, setCod4Filter] = useState("");
   const [codigosBucales, setCodigosBucales] = useState<Record<string, string[]>>({});
+  const [codigosHospitalarios, setCodigosHospitalarios] =
+    useState<Record<string, string[]>>({});
+  const [diagnosticosHospitalariosGuardados, setDiagnosticosHospitalariosGuardados] =
+    useState<string[]>([]);
   const [newAttention, setNewAttention] = useState({
     date: "",
     insurer: "",
@@ -87,104 +90,168 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
     setImagenesSeleccionadas([]);
     setAtencionPendienteId("");
     setShowModal(false);
+    setDiagnosticosHospitalariosGuardados([]);
 
   };
-  const handleGuardarAtencion = async () => {
-    setErrorGuardar("");
+  
 
-    if (
-      !newAttention.date ||
-      !newAttention.patientId ||
-      newAttention.cieCodes.length === 0
-    ) {
-      setErrorGuardar(
-        "Debes seleccionar la fecha, el paciente y el diagnóstico hospitalario."
+const handleGuardarAtencion = async () => {
+  setErrorGuardar("");
+
+  if (
+    !newAttention.date ||
+    !newAttention.patientId ||
+    newAttention.cieCodes.length === 0
+  ) {
+    setErrorGuardar(
+      "Debes seleccionar la fecha, el paciente y el diagnóstico hospitalario."
+    );
+    return;
+  }
+
+  try {
+    setGuardando(true);
+
+    // Conservar todos los diagnósticos seleccionados
+    const diagnosticosSeleccionados = [...newAttention.cieCodes];
+
+    let idAtencion = atencionPendienteId;
+
+    const diagnosticosGuardados = new Set(
+      diagnosticosHospitalariosGuardados
+    );
+
+    console.log(
+      "Diagnósticos hospitalarios seleccionados:",
+      diagnosticosSeleccionados
+    );
+
+    // Crear la atención con el primer diagnóstico
+    if (!idAtencion) {
+      const [cod_4, ...descripcionHospitalaria] =
+        diagnosticosSeleccionados[0].split(" - ");
+
+      const diagnosticosBucales = newAttention.dentalDiagnoses.map(
+        diagnostico => {
+          const [codigo, ...descripcion] = diagnostico.split(" - ");
+
+          return {
+            descripcion: descripcion.join(" - "),
+            codigos: [codigo]
+          };
+        }
       );
-      return;
+
+      const datos: NuevaAtencion = {
+        id_paciente: newAttention.patientId,
+        fecha_atencion: newAttention.date,
+        ubicacion: newAttention.location,
+
+        ...(newAttention.insurer
+          ? { id_aseguradora: Number(newAttention.insurer) }
+          : {}),
+
+        ...(newAttention.professional
+          ? { id_profesional: Number(newAttention.professional) }
+          : {}),
+
+        observaciones: newAttention.observations,
+
+        diagnosticos_hospitalarios: diagnosticosSeleccionados.map(diagnostico => {
+  const [codigo, ...descripcion] = diagnostico.split(" - ");
+
+  return {
+    descripcion: descripcion.join(" - "),
+    codigos: [codigo]
+  };
+}),
+
+        diagnosticos_bucales: diagnosticosBucales
+      };
+
+      const respuesta = await crearAtencion(datos);
+
+      idAtencion = respuesta.id_atencion;
+      setAtencionPendienteId(idAtencion);
+
+      diagnosticosGuardados.add(diagnosticosSeleccionados[0]);
+
+      setDiagnosticosHospitalariosGuardados(
+        Array.from(diagnosticosGuardados)
+      );
     }
 
-    try {
-      setGuardando(true);
+    
 
-      let idAtencion = atencionPendienteId;
+    // Subir las imágenes seleccionadas
+    for (const archivo of imagenesSeleccionadas) {
+      await subirImagen(
+        archivo,
+        newAttention.patientId,
+        idAtencion
+      );
 
-      // Crear la atención solamente si todavía no existe
-      if (!idAtencion) {
-        const [cod_4, ...descripcionHospitalaria] =
-          newAttention.cieCodes[0].split(" - ");
+      setImagenesSeleccionadas(prev =>
+        prev.filter(imagen => imagen !== archivo)
+      );
+    }
 
-        const diagnosticosBucales = newAttention.dentalDiagnoses.map(
-          diagnostico => {
-            const [codigo, ...descripcion] = diagnostico.split(" - ");
+    setAtencionPendienteId("");
+    resetNewAttention();
+
+    setPagina(1);
+    setRecargar(valor => valor + 1);
+
+  } catch (error) {
+    setErrorGuardar(
+      error instanceof Error
+        ? error.message
+        : "No fue posible guardar la atención o subir las imágenes."
+    );
+  } finally {
+    setGuardando(false);
+  }
+};
+
+
+  useEffect(() => {
+    const cargarCodigosHospitalarios = async () => {
+      const diagnosticos = [
+        ...new Set(
+          atenciones.flatMap(a => a.diagnosticos_hospitalarios || [])
+        )
+      ];
+
+      try {
+        const resultados = await Promise.all(
+          diagnosticos.map(async diagnostico => {
+            const respuesta = await listarCie10(diagnostico, false);
 
             return {
-              descripcion: descripcion.join(" - "),
-              codigos: [codigo]
+              diagnostico,
+              codigos: respuesta.items
+                .filter(item =>
+                  item.descripcion_4.toUpperCase() === diagnostico.toUpperCase()
+                )
+                .map(item => item.cod_4)
             };
-          }
+          })
         );
 
-        const datos: NuevaAtencion = {
-          id_paciente: newAttention.patientId,
-          fecha_atencion: newAttention.date,
-          ubicacion: newAttention.location,
-
-          ...(newAttention.insurer
-            ? { id_aseguradora: Number(newAttention.insurer) }
-            : {}),
-
-          ...(newAttention.professional
-            ? { id_profesional: Number(newAttention.professional) }
-            : {}),
-
-          observaciones: newAttention.observations,
-
-          diagnostico_hospitalario: {
-            descripcion_original: descripcionHospitalaria.join(" - "),
-            cod_4
-          },
-
-          diagnosticos_bucales: diagnosticosBucales
-        };
-
-        const respuesta = await crearAtencion(datos);
-
-        idAtencion = respuesta.id_atencion;
-        setAtencionPendienteId(idAtencion);
+        setCodigosHospitalarios(
+          Object.fromEntries(
+            resultados.map(item => [item.diagnostico, item.codigos])
+          )
+        );
+      } catch (error) {
+        console.error("Error al consultar códigos hospitalarios:", error);
       }
+    };
 
-      // Subir las imágenes seleccionadas
-      for (const archivo of imagenesSeleccionadas) {
-        await subirImagen(
-          archivo,
-          newAttention.patientId,
-          idAtencion
-        );
-
-        // Quitar de la lista solamente la imagen subida correctamente
-        setImagenesSeleccionadas(prev =>
-          prev.filter(imagen => imagen !== archivo)
-        );
-      }
-
-      // Todo terminó correctamente
-      setAtencionPendienteId("");
-      resetNewAttention();
-
-      setPagina(1);
-      setRecargar(valor => valor + 1);
-
-    } catch (error) {
-      setErrorGuardar(
-        error instanceof Error
-          ? error.message
-          : "No fue posible guardar la atención o subir las imágenes."
-      );
-    } finally {
-      setGuardando(false);
+    if (atenciones.length > 0) {
+      cargarCodigosHospitalarios();
     }
-  };
-
+  }, [atenciones]);
   useEffect(() => {
     const cargarCodigosBucales = async () => {
       const diagnosticos = [
@@ -347,8 +414,24 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
           page: pagina,
           page_size: 20
         });
+console.log("RESPUESTA COMPLETA DE ATENCIONES:", respuesta);
 
-        setAtenciones(respuesta.items);
+console.log(
+  "DIAGNÓSTICOS HOSPITALARIOS:",
+  respuesta.items.map(a => ({
+    codigo: a.codigo_atencion,
+    diagnosticos: a.diagnosticos_hospitalarios
+  }))
+);
+        setAtenciones(
+  [...respuesta.items].sort((a, b) =>
+    b.codigo_atencion.localeCompare(
+      a.codigo_atencion,
+      undefined,
+      { numeric: true }
+    )
+  )
+);
         setTotalAtenciones(respuesta.total);
 
       } catch (error) {
@@ -364,46 +447,6 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
 
     cargarAtenciones();
   }, [search, cod4Filter, patientFilter, fechaDesde, fechaHasta, pagina, recargar]);
-  useEffect(() => {
-    const cargarDescripciones = async () => {
-      const codigos = [
-        ...new Set(
-          atenciones
-            .map(a => a.diagnostico_hospitalario)
-            .filter((codigo): codigo is string => Boolean(codigo))
-        )
-      ];
-
-      try {
-        const resultados = await Promise.all(
-          codigos.map(async codigo => {
-            const respuesta = await listarCie10(codigo, false);
-
-            const diagnostico = respuesta.items.find(
-              item => item.cod_4.toUpperCase() === codigo.toUpperCase()
-            );
-
-            return {
-              codigo,
-              descripcion: diagnostico?.descripcion_4 || ""
-            };
-          })
-        );
-
-        setDescripcionesCie(
-          Object.fromEntries(
-            resultados.map(item => [item.codigo, item.descripcion])
-          )
-        );
-      } catch (error) {
-        console.error("Error al consultar descripciones CIE-10:", error);
-      }
-    };
-
-    if (atenciones.length > 0) {
-      cargarDescripciones();
-    }
-  }, [atenciones]);
 
 
 
@@ -550,62 +593,80 @@ export default function Attentions({ initialPatientId, onNavigate }: Props) {
                   </td>
                   <td><span className="badge badge-blue">{a.aseguradora}</span></td>
                   <td>
-                    <div style={{ padding: "2px 0" }}>
-                      <div style={{
-                        fontFamily: "monospace",
-                        fontSize: 12,
-                        fontWeight: 700,
-                        color: "#1d4ed8",
-                        background: "#dbeafe",
-                        padding: "2px 8px",
-                        borderRadius: 4,
-                        display: "inline-block"
-                      }}>
-                        {a.diagnostico_hospitalario}
-                      </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
+                      {(a.diagnosticos_hospitalarios || []).map((diagnostico, index) => (
+                        <div
+                          key={`${diagnostico}-${index}`}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "flex-start",
+                            gap: 3,
+                            marginBottom: 6
+                          }}
+                        >
+                          <div style={{
+                            fontSize: 11,
+                            color: "#6b7280",
+                            fontFamily: "monospace"
+                          }}>
+                            {codigosHospitalarios[diagnostico]?.length
+                              ? codigosHospitalarios[diagnostico].join(", ")
+                              : "Consultando código..."}
+                          </div>
 
-                      <div style={{ fontSize: 11, color: "#6b7280", marginTop: 4 }}>
-                        {a.diagnostico_hospitalario
-                          ? descripcionesCie[a.diagnostico_hospitalario] || "Consultando descripción..."
-                          : "Sin diagnóstico"}
-                      </div>
+                          <span
+                            className="badge badge-blue"
+                            style={{ fontSize: 11 }}
+                          >
+                            {diagnostico}
+                          </span>
+                        </div>
+                      ))}
+
+                      {(!a.diagnosticos_hospitalarios ||
+                        a.diagnosticos_hospitalarios.length === 0) && (
+                          <span style={{ fontSize: 11, color: "#9ca3af" }}>
+                            Sin diagnóstico
+                          </span>
+                        )}
                     </div>
                   </td>
                   <td>
-  <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
-    {a.diagnosticos_bucales.map(d => (
-      <div
-        key={d}
-        style={{
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "flex-start",
-          gap: 3,
-          marginBottom: 6
-        }}
-      >
-        {/* Código arriba */}
-        <div style={{
-          fontSize: 11,
-          color: "#6b7280",
-          fontFamily: "monospace"
-        }}>
-          {codigosBucales[d]?.length
-            ? codigosBucales[d].join(", ")
-            : "Consultando código..."}
-        </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 3 }}>
+                      {a.diagnosticos_bucales.map(d => (
+                        <div
+                          key={d}
+                          style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "flex-start",
+                            gap: 3,
+                            marginBottom: 6
+                          }}
+                        >
 
-        {/* Nombre abajo */}
-        <span
-          className={`badge ${diagColors[d] || "badge-gray"}`}
-          style={{ fontSize: 11 }}
-        >
-          {d}
-        </span>
-      </div>
-    ))}
-  </div>
-</td>
+                          <div style={{
+                            fontSize: 11,
+                            color: "#6b7280",
+                            fontFamily: "monospace"
+                          }}>
+                            {codigosBucales[d]?.length
+                              ? codigosBucales[d].join(", ")
+                              : "Consultando código..."}
+                          </div>
+
+
+                          <span
+                            className={`badge ${diagColors[d] || "badge-gray"}`}
+                            style={{ fontSize: 11 }}
+                          >
+                            {d}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </td>
                   <td style={{ fontSize: 12, color: "#6b7280" }}>{a.profesional}</td>
                   <td style={{ textAlign: "center", fontWeight: 600, color: "#374151" }}>{a.total_imagenes}</td>
                   <td>

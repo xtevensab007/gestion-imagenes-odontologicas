@@ -17,8 +17,7 @@ interface Props {
 
 export default function Images({ initialPatientId, onNavigate }: Props) {
   const [search, setSearch] = useState("");
-  const [patientFilter, setPatientFilter] = useState(initialPatientId || "all");
-  const [diagFilter, setDiagFilter] = useState("all");
+  const patientFilter = initialPatientId || "all";
   const [dateFilter, setDateFilter] = useState("");
   const [imagenes, setImagenes] = useState<ImagenClinica[]>([]);
   const [pacientes, setPacientes] = useState<PacienteBackend[]>([]);
@@ -38,6 +37,17 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
   const [recargar, setRecargar] = useState(0);
   const inputArchivosRef = useRef<HTMLInputElement>(null);
   const [atenciones, setAtenciones] = useState<AtencionListado[]>([]);
+  const obtenerCodigoAtencion = (imagen: ImagenClinica) => {
+  if (!imagen.id_atencion) {
+    return "Sin atención";
+  }
+
+  const atencion = atenciones.find(
+    a => a.id_atencion === imagen.id_atencion
+  );
+
+  return atencion?.codigo_atencion || "Sin atención";
+};
 
   async function handleSubirImagenes() {
     if (!pacienteSubida) {
@@ -198,7 +208,7 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
         const respuesta = await listarImagenes({
           id_paciente: patientFilter !== "all" ? patientFilter : undefined,
           q: search || undefined,
-          diagnostico: diagFilter !== "all" ? diagFilter : undefined,
+          
           fecha_desde: dateFilter ? `${dateFilter}-01` : undefined,
           fecha_hasta: dateFilter
             ? `${dateFilter}-${new Date(
@@ -223,7 +233,7 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
     }
 
     cargarImagenes();
-  }, [search, patientFilter, diagFilter, dateFilter, pagina, recargar]);
+  }, [search, patientFilter, dateFilter, pagina, recargar]);
 
   useEffect(() => {
     async function cargarPacientes() {
@@ -644,7 +654,7 @@ export default function Images({ initialPatientId, onNavigate }: Props) {
                 {[
                   { label: "Paciente", value: selectedImage.paciente_nombre, icon: "👤" },
                   { label: "Fecha", value: selectedImage.fecha_carga.slice(0, 10), icon: "📅" },
-                  { label: "Atención", value: selectedImage.id_atencion || "Sin atención", icon: "🏥" },
+                  { label: "Atención", value: obtenerCodigoAtencion(selectedImage), icon: "🏥" },
                 ].map(f => (
                   <div key={f.label}>
                     <p style={{ margin: "0 0 4px", fontSize: 11, fontWeight: 600, color: "#9ca3af", textTransform: "uppercase", letterSpacing: "0.04em" }}>{f.label}</p>

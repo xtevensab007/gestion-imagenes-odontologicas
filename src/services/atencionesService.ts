@@ -14,7 +14,7 @@ export interface AtencionListado {
   };
   aseguradora: string | null;
   profesional: string | null;
-  diagnostico_hospitalario: string | null;
+  diagnosticos_hospitalarios: string[];
   diagnosticos_bucales: string[];
   total_imagenes: number;
 }
@@ -29,14 +29,16 @@ export interface AtencionDetalle {
   plan_tratamiento: string | null;
   observaciones: string | null;
 
-  diagnostico_hospitalario: {
-    descripcion_original: string;
-    codigo: {
-      cod_4: string;
-      descripcion: string;
-      es_odontologico: boolean;
-    };
-  } | null;
+  diagnosticos_hospitalarios: {
+  id_diagnostico_hospitalario: string;
+  descripcion: string;
+  codigos: {
+    cod_4: string;
+    descripcion: string;
+    es_odontologico: boolean;
+  }[];
+  codificado: boolean;
+}[];
 
   diagnosticos_bucales: {
     id_diagnostico_bucal: string;
@@ -88,10 +90,11 @@ export interface NuevaAtencion {
   plan_tratamiento?: string;
   observaciones?: string;
   ids_tratamientos?: number[];
-  diagnostico_hospitalario: {
-    descripcion_original: string;
-    cod_4: string;
-  };
+
+  diagnosticos_hospitalarios: {
+  descripcion: string;
+  codigos: string[];
+}[];
   diagnosticos_bucales: {
     descripcion: string;
     codigos: string[];
@@ -222,6 +225,32 @@ export function inactivarDiagnosticoBucal(
 ) {
   return apiRequest<void>(
     `/diagnosticos-bucales/${idDiagnosticoBucal}`,
+    {
+      method: "DELETE",
+    }
+  );
+}
+export function agregarDiagnosticoHospitalario(
+  idAtencion: string,
+  datos: {
+    descripcion: string;
+    codigos: string[];
+  }
+) {
+  return apiRequest<AtencionDetalle>(
+    `/atenciones/${idAtencion}/diagnosticos-hospitalarios`,
+    {
+      method: "POST",
+      body: JSON.stringify(datos),
+    }
+  );
+}
+// Inactivar diagnóstico hospitalario
+export function inactivarDiagnosticoHospitalario(
+  idDiagnosticoHospitalario: string
+) {
+  return apiRequest<void>(
+    `/diagnosticos-hospitalarios/${idDiagnosticoHospitalario}`,
     {
       method: "DELETE",
     }
